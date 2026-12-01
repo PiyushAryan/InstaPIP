@@ -1,24 +1,43 @@
 # InstaPIP
 
-A Chrome extension that pops the Instagram reel you're watching into a
-Picture-in-Picture (PiP) window. It also lets you move to the next or previous
-reel with macOS keyboard shortcuts, and the PiP window stays open the whole time.
+Watch Instagram Reels in a Picture-in-Picture window, and move between reels from
+your keyboard without the window closing.
 
-Google's Picture-in-Picture extension stops working on Reels. It pins one
-`<video>`, and Instagram swaps in a new `<video>` for every reel. InstaPIP
-follows the active reel and moves the PiP window onto it.
+Chrome's built-in Picture-in-Picture, and Google's Picture-in-Picture extension,
+both attach to a single video. Instagram creates a new video for every reel, so
+the PiP window freezes or closes as soon as you scroll. InstaPIP follows the reel
+you're on and moves the PiP window with you.
 
-## Install (developer mode)
+## Features
 
-1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. Click **Load unpacked** and choose this folder.
-3. Pin InstaPIP from the puzzle-piece menu so its icon is in the toolbar.
-4. Refresh any Instagram tabs that were already open.
+- Open the current reel in PiP with one click or a shortcut
+- Next and previous reel from the keyboard, while the PiP window stays open
+- Previous, play/pause and next buttons inside the PiP window
+- Works with your Mac's media keys (F7, F8, F9), even when Chrome isn't in front
+- Shortcuts work from any Chrome tab, not just the Instagram one
+- Optional auto-scroll: moves to the next reel when the current one ends
+- Keeps the reel playing when you switch tabs or apps
 
-## Use it
+## Requirements
 
-Open a reel on `https://www.instagram.com/reels/`, then click the InstaPIP icon
-or press ⌃⇧P.
+- macOS. The keyboard shortcuts are only set up for Mac.
+- Google Chrome (or another Chromium browser that supports Manifest V3 extensions)
+
+## Install
+
+InstaPIP isn't on the Chrome Web Store yet, so you load it from source:
+
+1. Download this repo: click **Code → Download ZIP** and unzip it, or run
+   `git clone https://github.com/PiyushAryan/InstaPIP.git`.
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select the `InstaPIP` folder.
+4. Pin InstaPIP from the puzzle-piece menu so its icon is in the toolbar.
+5. Refresh any Instagram tabs you already had open.
+
+## Usage
+
+Open a reel on [instagram.com/reels](https://www.instagram.com/reels/), then click
+the InstaPIP icon or press ⌃⇧P.
 
 | Shortcut | Action |
 |---|---|
@@ -27,75 +46,60 @@ or press ⌃⇧P.
 | ⌘↑ (Command+Up) | Previous reel |
 | ⌃⇧Space (Control+Shift+Space) | Play / pause |
 
-The shortcuts work from any Chrome tab. They always act on the Instagram tab
-that has the PiP window.
-
-The PiP window also has ⏮ ⏯ ⏭ buttons. Your Mac's F7, F8 and F9 media keys
-control it too, even when Chrome isn't the app in front.
-
 ### Auto-scroll
 
-Right-click the InstaPIP toolbar icon and tick **Auto-scroll reels**. When a
-reel finishes playing, InstaPIP moves to the next one, and the PiP window
-moves with it. Untick it to stop. The setting is remembered and is off by
-default. With PiP closed, it auto-scrolls the reel on screen.
+Right-click the InstaPIP icon and tick **Auto-scroll reels**. When a reel
+finishes, InstaPIP moves to the next one and the PiP window goes with it. It's
+off by default, and Chrome remembers your choice.
 
-### Change the shortcuts, or make them work outside Chrome
+### Changing the shortcuts
 
-Open `chrome://extensions/shortcuts` and find InstaPIP. There you can:
+Go to `chrome://extensions/shortcuts` and find InstaPIP. You can set different
+keys for any action there. You can also switch an action from **In Chrome** to
+**Global**, so it works while you're in another app.
 
-- set different keys for any command.
-- switch a command from **In Chrome** to **Global**, so it works while another
-  app is focused.
+Note that ⌘↓ and ⌘↑ replace Chrome's "jump to bottom/top of page" on every tab
+while InstaPIP is installed. If you use those a lot, pick different keys.
 
-Chrome only lets an extension *suggest* global shortcuts on Ctrl+Shift+0–9, so
-you have to switch them to Global yourself.
+## Privacy
 
-## Limits
+InstaPIP only runs on `www.instagram.com`. It doesn't collect, store or send any
+data. The only thing it saves is your auto-scroll setting, in Chrome's local
+extension storage.
 
-- While InstaPIP is installed, ⌘↓ and ⌘↑ move reels on **every** Chrome tab
-  instead of doing Chrome's usual "jump to bottom/top of page" or "jump to
-  end/start of text field". To get those back, change the keys at
-  `chrome://extensions/shortcuts`.
+Why each permission is needed:
 
-- The shortcuts are macOS-only by design. They're declared only for `mac`.
-- Plain arrow keys can't control the PiP window. Chrome doesn't send key
-  presses from a PiP window to the page, and extension shortcuts must include
-  Ctrl or Alt (⌃ or ⌥ on Mac).
-- InstaPIP depends on Instagram's page structure. If Instagram changes how it
-  renders reels, reel picking may need updating.
-
-## How it's built
-
-Plain JavaScript, Manifest V3, with no build step and no dependencies.
-
-| File | Role |
+| Permission | Used for |
 |---|---|
-| `manifest.json` | Permissions, shortcuts, and content-script load order |
-| `src/background/service-worker.js` | **ES module.** Routes clicks and shortcuts to the right Instagram tab |
-| `src/content/video-picker.js` | Finds the reel on screen and its neighbours |
-| `src/content/pip-controller.js` | Opens, closes and switches PiP; handles the PiP-window buttons; keeps the reel playing in a background tab |
-| `src/content/reel-navigator.js` | Scrolls to the next or previous reel and moves PiP onto it |
-| `src/content/auto-scroll.js` | Moves to the next reel when the current one finishes (if enabled) |
-| `src/content/main.js` | Wires everything to the page and the service worker |
-| `src/inject/toggle.js` | Injected on click or ⌃⇧P to open or close PiP |
-| `src/page/visibility-shim.js` | Runs in Instagram's own JS world. While a reel is in PiP, it tells Instagram the tab is still visible and focused, so Instagram doesn't pause the reel when you switch tabs or apps |
-| `scripts/make-icons.mjs` | Regenerates `icons/*.png` (`node scripts/make-icons.mjs`) |
+| `scripting`, `activeTab` | Opening PiP on the Instagram tab when you click the icon or press the shortcut |
+| `storage` | Remembering the auto-scroll setting and which tab has the PiP window |
+| `contextMenus` | The **Auto-scroll reels** option in the icon's right-click menu |
+| Access to `www.instagram.com` | Finding the reel video on the page |
 
-### Why the module format is mixed
+## Known issues
 
-- **The service worker is an ES module.** Chrome supports this natively.
-- **The content scripts are classic scripts.** Chrome can't load a content
-  script as a module. Opening PiP also needs the click or keypress to still
-  count when `requestPictureInPicture()` runs. Classic scripts injected with
-  `chrome.scripting.executeScript` run straight away, which keeps that
-  gesture. They share one `InstaPIP` object in the extension's isolated world,
-  which Instagram's own code can't see.
-- **CommonJS isn't used.** Chrome has no `require`.
+- Instagram sometimes still pauses the reel when its tab is in the background.
+- ⌘↓ and ⌘↑ don't work for everyone yet. If they don't work for you, set other
+  keys at `chrome://extensions/shortcuts`.
+- Auto-scroll doesn't advance reliably yet.
+- InstaPIP depends on how Instagram builds its pages. If Instagram changes its
+  layout, InstaPIP may stop finding reels until it's updated.
 
-### After editing code
+Found a bug? [Open an issue](https://github.com/PiyushAryan/InstaPIP/issues). It
+helps to include your Chrome version and any lines starting with `[InstaPIP]` from
+the Instagram tab's DevTools console.
 
-Reload InstaPIP on `chrome://extensions`, then refresh the Instagram tab.
-Content-script logs appear in the Instagram tab's DevTools console with the
-prefix `[InstaPIP]`. Service-worker logs appear under the extension's
-"service worker" link.
+## Contributing
+
+Pull requests are welcome. For anything bigger than a small fix, open an issue
+first so we can agree on the approach.
+
+To try your changes, reload InstaPIP on `chrome://extensions` and refresh the
+Instagram tab.
+
+## License
+
+[MIT](LICENSE)
+
+InstaPIP isn't affiliated with, endorsed by, or sponsored by Instagram, Meta or
+Google.
