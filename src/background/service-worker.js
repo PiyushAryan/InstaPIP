@@ -60,18 +60,33 @@ async function handleState(msg, sender) {
   else await clearPipTabId(tabId);
 }
 
+// Must be called synchronously inside the click/shortcut listener, before
+// any await: Chrome only forwards the user gesture to an extension API call
+// made during the event itself. Without it, requestPictureInPicture() in the
+// page fails with NotAllowedError.
+function injectToggle(tab) {
+  chrome.scripting
+    .executeScript({ target: { tabId: tab.id }, files: TOGGLE_FILES, injectImmediately: true })
+    .catch(log);
+}
+
+// Called synchronously from the action and command listeners.
+function onToggle(tab) {
+  if (isInstagram(tab)) {
+    injectToggle(tab);
+    return;
+  }
+  // Not on Instagram: close PiP in the tab that owns it (no gesture needed).
+  getPipTabId()
+    .then((pipTabId) => pipTabId != null && send(pipTabId, { type: 'INSTAPIP_EXIT' }))
+    .catch(log);
+}
+
 async function handleCommand(command, tab) {
   tab ??= (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
   const pipTabId = await getPipTabId();
 
   switch (command) {
-    case 'toggle-pip':
-      if (isInstagram(tab)) {
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: TOGGLE_FILES });
-      } else if (pipTabId != null) {
-        await send(pipTabId, { type: 'INSTAPIP_EXIT' });
-      }
-      return;
 
     case 'next-reel':
     case 'prev-reel':
@@ -93,11 +108,23 @@ async function handleCommand(command, tab) {
 
 // Listeners are registered synchronously at top level so events wake the worker.
 chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === 'toggle-pip' && tab) {
+    onToggle(tab); // synchronous: keeps the shortcut's user gesture
+    return;
+  }
+  if (command === 'toggle-pip') {
+    // Chrome gave no tab; the gesture is lost after this lookup, so this
+    // path can only close PiP or log a NotAllowedError on open.
+    chrome.tabs.query({ active: true, lastFocusedWindow: true })
+      .then(([active]) => onToggle(active))
+      .catch(log);
+    return;
+  }
   handleCommand(command, tab).catch(log);
 });
 
 chrome.action.onClicked.addListener((tab) => {
-  handleCommand('toggle-pip', tab).catch(log);
+  onToggle(tab); // synchronous: keeps the click's user gesture
 });
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
