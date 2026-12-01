@@ -33,21 +33,31 @@
       if (mediaSession && target === video) mediaSession.playbackState = play ? 'playing' : 'paused';
     }
 
+    const MEDIA_ACTIONS = ['nexttrack', 'previoustrack', 'play', 'pause'];
+
+    function setMediaHandler(action, handler) {
+      try {
+        mediaSession.setActionHandler(action, handler);
+      } catch {
+        // Action not supported by this browser; ignore.
+      }
+    }
+
     // Set on every enter/switch: Instagram may register its own handlers.
     function bindMediaSession() {
       if (!mediaSession) return;
-      const set = (action, handler) => {
-        try {
-          mediaSession.setActionHandler(action, handler);
-        } catch {
-          // Action not supported by this browser; ignore.
-        }
-      };
-      set('nexttrack', () => onNav(1));
-      set('previoustrack', () => onNav(-1));
-      set('play', () => video && setPlaying(video, true));
-      set('pause', () => video && setPlaying(video, false));
-      mediaSession.playbackState = video?.paused ? 'paused' : 'playing';
+      setMediaHandler('nexttrack', () => onNav(1));
+      setMediaHandler('previoustrack', () => onNav(-1));
+      setMediaHandler('play', () => video && setPlaying(video, true));
+      setMediaHandler('pause', () => video && setPlaying(video, false));
+      mediaSession.playbackState = 'playing'; // request() just started playback
+    }
+
+    // Once PiP closes, hand media keys back to the page's default behaviour.
+    function unbindMediaSession() {
+      if (!mediaSession) return;
+      for (const action of MEDIA_ACTIONS) setMediaHandler(action, null);
+      mediaSession.playbackState = 'none';
     }
 
     function bindVideo(target) {
@@ -70,6 +80,7 @@
           listeners = null;
           video = null;
         }
+        unbindMediaSession();
         onState(false);
       }, { signal });
     }
