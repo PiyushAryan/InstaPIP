@@ -23,8 +23,8 @@ or press ⌃⇧P.
 | Shortcut | Action |
 |---|---|
 | ⌃⇧P (Control+Shift+P) | Open or close Picture-in-Picture |
-| ⌃⇧↓ (Control+Shift+Down) | Next reel |
-| ⌃⇧↑ (Control+Shift+Up) | Previous reel |
+| ⌘↓ (Command+Down) | Next reel |
+| ⌘↑ (Command+Up) | Previous reel |
 | ⌃⇧Space (Control+Shift+Space) | Play / pause |
 
 The shortcuts work from any Chrome tab. They always act on the Instagram tab
@@ -45,6 +45,11 @@ Chrome only lets an extension *suggest* global shortcuts on Ctrl+Shift+0–9, so
 you have to switch them to Global yourself.
 
 ## Limits
+
+- While InstaPIP is installed, ⌘↓ and ⌘↑ move reels on **every** Chrome tab
+  instead of doing Chrome's usual "jump to bottom/top of page" or "jump to
+  end/start of text field". To get those back, change the keys at
+  `chrome://extensions/shortcuts`.
 
 - The shortcuts are macOS-only by design. They're declared only for `mac`.
 - Plain arrow keys can't control the PiP window. Chrome doesn't send key

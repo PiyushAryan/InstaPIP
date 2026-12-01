@@ -46,11 +46,11 @@
       "description": "Toggle Picture-in-Picture"
     },
     "next-reel": {
-      "suggested_key": { "mac": "MacCtrl+Shift+Down" },
+      "suggested_key": { "mac": "Command+Down" },
       "description": "Next reel"
     },
     "prev-reel": {
-      "suggested_key": { "mac": "MacCtrl+Shift+Up" },
+      "suggested_key": { "mac": "Command+Up" },
       "description": "Previous reel"
     },
     "play-pause": {
