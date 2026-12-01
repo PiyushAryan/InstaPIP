@@ -25,6 +25,12 @@
   "content_scripts": [
     {
       "matches": ["https://www.instagram.com/*"],
+      "js": ["src/page/visibility-shim.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.instagram.com/*"],
       "js": [
         "src/content/video-picker.js",
         "src/content/pip-controller.js",

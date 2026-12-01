@@ -66,6 +66,7 @@ Plain JavaScript, Manifest V3, with no build step and no dependencies.
 | `src/content/reel-navigator.js` | Scrolls to the next or previous reel and moves PiP onto it |
 | `src/content/main.js` | Wires everything to the page and the service worker |
 | `src/inject/toggle.js` | Injected on click or ⌃⇧P to open or close PiP |
+| `src/page/visibility-shim.js` | Runs in Instagram's own JS world. While a reel is in PiP, it tells Instagram the tab is still visible and focused, so Instagram doesn't pause the reel when you switch tabs or apps |
 | `scripts/make-icons.mjs` | Regenerates `icons/*.png` (`node scripts/make-icons.mjs`) |
 
 ### Why the module format is mixed

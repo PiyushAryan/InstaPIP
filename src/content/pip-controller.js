@@ -7,6 +7,9 @@
   const NS = (globalThis.InstaPIP ??= {});
   const log = (...args) => console.warn('[InstaPIP]', ...args);
 
+  const KEEP_ALIVE_MAX_RESUMES = 3; // automatic resumes allowed…
+  const KEEP_ALIVE_WINDOW_MS = 5000; // …within this many milliseconds
+
   /**
    * @param {{ doc: Document, mediaSession?: MediaSession,
    *           onState: (active: boolean) => void,
@@ -98,13 +101,22 @@
 
       target.addEventListener('play', syncPlaybackState, { signal });
 
-      // Keep-alive: Instagram may pause the reel while its tab is hidden.
-      // Only resume when hidden, so pausing from the page itself still works.
+      // Keep-alive: backup for visibility-shim.js in case Instagram still
+      // pauses the reel while its tab is hidden. Only resumes when hidden, so
+      // pausing from the page itself still works. Capped so it can never get
+      // into a play/pause loop with Instagram.
+      const resumes = [];
       target.addEventListener('pause', () => {
         syncPlaybackState();
-        if (doc.hidden && !userPaused && doc.pictureInPictureElement === target) {
-          target.play().catch(log);
+        if (!doc.hidden || userPaused || doc.pictureInPictureElement !== target) return;
+        const now = Date.now();
+        while (resumes.length && now - resumes[0] > KEEP_ALIVE_WINDOW_MS) resumes.shift();
+        if (resumes.length >= KEEP_ALIVE_MAX_RESUMES) {
+          log('Instagram keeps pausing this reel in the background; not resuming again.');
+          return;
         }
+        resumes.push(now);
+        target.play().catch(log);
       }, { signal });
 
       // Fires when PiP closes or another element takes it. Only a switch
