@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "InstaPIP",
+  "version": "0.1.0",
+  "description": "Picture-in-Picture for Instagram Reels with macOS keyboard shortcuts to scroll reels.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "InstaPIP: toggle Picture-in-Picture",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "permissions": ["scripting", "storage", "activeTab"],
+  "host_permissions": ["https://www.instagram.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": [
+        "src/content/video-picker.js",
+        "src/content/pip-controller.js",
+        "src/content/reel-navigator.js",
+        "src/content/main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle-pip": {
+      "suggested_key": { "mac": "MacCtrl+Shift+P" },
+      "description": "Toggle Picture-in-Picture"
+    },
+    "next-reel": {
+      "suggested_key": { "mac": "MacCtrl+Shift+Down" },
+      "description": "Next reel"
+    },
+    "prev-reel": {
+      "suggested_key": { "mac": "MacCtrl+Shift+Up" },
+      "description": "Previous reel"
+    },
+    "play-pause": {
+      "suggested_key": { "mac": "MacCtrl+Shift+Space" },
+      "description": "Play / pause reel"
+    }
+  }
+}
