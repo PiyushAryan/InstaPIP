@@ -11,6 +11,7 @@ const TOGGLE_FILES = [
   'src/content/video-picker.js',
   'src/content/pip-controller.js',
   'src/content/reel-navigator.js',
+  'src/content/auto-scroll.js',
   'src/content/main.js',
   'src/inject/toggle.js',
 ];
@@ -133,4 +134,34 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   clearPipTabId(tabId).catch(log);
+});
+
+// ---- Auto-scroll toggle (right-click the toolbar icon) --------------------
+// The setting lives in storage.local; content scripts read it and watch for
+// changes, so no messaging is needed.
+
+const AUTO_SCROLL_KEY = 'autoScroll';
+const AUTO_SCROLL_MENU_ID = 'auto-scroll';
+
+// Menu items persist across service-worker restarts; (re)create them on
+// install/update, with the checkbox matching the saved setting.
+chrome.runtime.onInstalled.addListener(async () => {
+  try {
+    const stored = await chrome.storage.local.get(AUTO_SCROLL_KEY);
+    await chrome.contextMenus.removeAll();
+    chrome.contextMenus.create({
+      id: AUTO_SCROLL_MENU_ID,
+      type: 'checkbox',
+      title: 'Auto-scroll reels',
+      contexts: ['action'],
+      checked: stored[AUTO_SCROLL_KEY] === true,
+    });
+  } catch (err) {
+    log(err);
+  }
+});
+
+chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId !== AUTO_SCROLL_MENU_ID) return;
+  chrome.storage.local.set({ [AUTO_SCROLL_KEY]: info.checked === true }).catch(log);
 });

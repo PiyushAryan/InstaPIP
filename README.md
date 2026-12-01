@@ -33,6 +33,13 @@ that has the PiP window.
 The PiP window also has ⏮ ⏯ ⏭ buttons. Your Mac's F7, F8 and F9 media keys
 control it too, even when Chrome isn't the app in front.
 
+### Auto-scroll
+
+Right-click the InstaPIP toolbar icon and tick **Auto-scroll reels**. When a
+reel finishes playing, InstaPIP moves to the next one, and the PiP window
+moves with it. Untick it to stop. The setting is remembered and is off by
+default. With PiP closed, it auto-scrolls the reel on screen.
+
 ### Change the shortcuts, or make them work outside Chrome
 
 Open `chrome://extensions/shortcuts` and find InstaPIP. There you can:
@@ -69,6 +76,7 @@ Plain JavaScript, Manifest V3, with no build step and no dependencies.
 | `src/content/video-picker.js` | Finds the reel on screen and its neighbours |
 | `src/content/pip-controller.js` | Opens, closes and switches PiP; handles the PiP-window buttons; keeps the reel playing in a background tab |
 | `src/content/reel-navigator.js` | Scrolls to the next or previous reel and moves PiP onto it |
+| `src/content/auto-scroll.js` | Moves to the next reel when the current one finishes (if enabled) |
 | `src/content/main.js` | Wires everything to the page and the service worker |
 | `src/inject/toggle.js` | Injected on click or ⌃⇧P to open or close PiP |
 | `src/page/visibility-shim.js` | Runs in Instagram's own JS world. While a reel is in PiP, it tells Instagram the tab is still visible and focused, so Instagram doesn't pause the reel when you switch tabs or apps |

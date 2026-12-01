@@ -4,7 +4,7 @@
   'use strict';
 
   const NS = globalThis.InstaPIP;
-  if (!NS?.picker || !NS.createPipController || !NS.createNavigator) return;
+  if (!NS?.picker || !NS.createPipController || !NS.createNavigator || !NS.createAutoScroll) return;
   if (NS.controller) return; // already initialised (scripts re-injected by toggle)
 
   const log = (...args) => console.warn('[InstaPIP]', ...args);
@@ -27,6 +27,18 @@
     onNav: go,
   });
   NS.navigator = NS.createNavigator({ doc, controller: NS.controller });
+  NS.autoScroll = NS.createAutoScroll({ doc, controller: NS.controller, navigator: NS.navigator });
+
+  // Auto-scroll setting: toggled from the toolbar icon's right-click menu.
+  const AUTO_SCROLL_KEY = 'autoScroll';
+  chrome.storage.local.get(AUTO_SCROLL_KEY)
+    .then((stored) => NS.autoScroll.setEnabled(stored[AUTO_SCROLL_KEY] === true))
+    .catch(log);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && AUTO_SCROLL_KEY in changes) {
+      NS.autoScroll.setEnabled(changes[AUTO_SCROLL_KEY].newValue === true);
+    }
+  });
 
   // A fresh page has no InstaPIP PiP. Clears a stale owner record left by
   // an earlier page in this tab (the service worker only clears a match).
