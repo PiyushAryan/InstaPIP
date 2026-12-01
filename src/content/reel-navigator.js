@@ -45,11 +45,19 @@
     let busy = false;
 
     // Instagram's own autoplay doesn't run reliably in a hidden tab, so play explicitly.
+    // If PiP can't follow, pause the new reel so it doesn't play over the PiP
+    // reel; PiP stays where it was and pressing again retries the same reel.
     async function settleOn(target) {
       target.play().catch(log);
-      if (!controller.isActive()) return;
-      await whenLoaded(target, METADATA_TIMEOUT_MS);
-      await controller.switchTo(target);
+      if (!controller.isActive()) return true;
+      const loaded = await whenLoaded(target, METADATA_TIMEOUT_MS);
+      const switched = loaded && (await controller.switchTo(target));
+      if (!switched && controller.current() !== target) {
+        target.pause();
+        log(loaded ? 'PiP could not move to this reel.' : 'Reel did not load in time.', 'Press again to retry.');
+        return false;
+      }
+      return true;
     }
 
     async function waitForNewReel(from) {
@@ -73,8 +81,7 @@
         const to = findAdjacentVideo(doc, from, dir);
         if (to) {
           to.scrollIntoView({ block: 'center', behavior: 'instant' });
-          await settleOn(to);
-          return true;
+          return await settleOn(to);
         }
 
         // Instagram may not have rendered the next <video> yet: scroll one
@@ -84,8 +91,7 @@
         (scroller ?? win).scrollBy({ top, behavior: 'instant' });
         const next = await waitForNewReel(from);
         if (!next) return false;
-        await settleOn(next);
-        return true;
+        return await settleOn(next);
       } finally {
         busy = false;
       }

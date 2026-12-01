@@ -18,25 +18,38 @@ const TOGGLE_FILES = [
 const log = (...args) => console.warn('[InstaPIP]', ...args);
 const isInstagram = (tab) => tab?.id != null && IG.test(tab.url ?? '');
 
+// Owner-record updates run one at a time, so an "inactive" report from one
+// page can't interleave with an "active" report and erase it.
+let stateChain = Promise.resolve();
+function serial(fn) {
+  const run = stateChain.then(fn);
+  stateChain = run.catch(log);
+  return run;
+}
+
 // Kept in storage.session so it survives the service worker being stopped.
 async function getPipTabId() {
   const stored = await chrome.storage.session.get(PIP_TAB_KEY);
   return stored[PIP_TAB_KEY] ?? null;
 }
 
-const setPipTabId = (tabId) => chrome.storage.session.set({ [PIP_TAB_KEY]: tabId });
+const setPipTabId = (tabId) => serial(() => chrome.storage.session.set({ [PIP_TAB_KEY]: tabId }));
 
-async function clearPipTabId(tabId) {
+const clearPipTabId = (tabId) => serial(async () => {
   if ((await getPipTabId()) === tabId) await chrome.storage.session.remove(PIP_TAB_KEY);
-}
+});
 
+/** @returns {Promise<boolean>} whether the tab's content script answered */
 async function send(tabId, message) {
   try {
-    await chrome.tabs.sendMessage(tabId, message);
+    const reply = await chrome.tabs.sendMessage(tabId, message);
+    if (reply?.ok) return true;
+    throw new Error('no InstaPIP reply');
   } catch (err) {
     // Tab closed, navigated away, or has no content script.
     log(`tab ${tabId} unreachable:`, err?.message ?? err);
     await clearPipTabId(tabId);
+    return false;
   }
 }
 
@@ -63,12 +76,13 @@ async function handleCommand(command, tab) {
     case 'next-reel':
     case 'prev-reel':
     case 'play-pause': {
-      const target = pipTabId ?? (isInstagram(tab) ? tab.id : null);
-      if (target == null) return;
       const message = command === 'play-pause'
         ? { type: 'INSTAPIP_PLAYPAUSE' }
         : { type: 'INSTAPIP_NAV', dir: command === 'next-reel' ? 1 : -1 };
-      await send(target, message);
+      const fallback = isInstagram(tab) ? tab.id : null;
+      // Prefer the PiP tab; if it's gone, retry on the active Instagram tab.
+      if (pipTabId != null && (await send(pipTabId, message))) return;
+      if (fallback != null && fallback !== pipTabId) await send(fallback, message);
       return;
     }
 

@@ -20,20 +20,42 @@
     let pending = null; // a video whose PiP request is in flight
     let listeners = null; // AbortController for `video`'s listeners
     let userPaused = false; // last play/pause intent came from the user
+    let switchChain = Promise.resolve(); // serialises switchTo() requests
+    let latestSwitch = null; // newest switchTo() target; older queued ones are dropped
 
     const isActive = () => doc.pictureInPictureElement != null;
     // null once Chrome has closed PiP, even if no leave event reached us
     // (e.g. Instagram removed the element from the DOM).
     const current = () => (isActive() && video?.isConnected ? video : null);
 
+    // ---- Media Session (PiP-window buttons and hardware media keys) -------
+
+    function syncPlaybackState() {
+      if (mediaSession && video) mediaSession.playbackState = video.paused ? 'paused' : 'playing';
+    }
+
     function setPlaying(target, play) {
       userPaused = !play;
       if (play) target.play().catch(log);
       else target.pause();
-      if (mediaSession && target === video) mediaSession.playbackState = play ? 'playing' : 'paused';
     }
 
-    const MEDIA_ACTIONS = ['nexttrack', 'previoustrack', 'play', 'pause'];
+    // Runs a handler only while InstaPIP still owns PiP; otherwise releases
+    // the handlers (covers PiP closing without a leave event reaching us).
+    const whileOwned = (fn) => () => {
+      if (!current()) {
+        release();
+        return;
+      }
+      fn();
+    };
+
+    const MEDIA_HANDLERS = {
+      nexttrack: whileOwned(() => onNav(1)),
+      previoustrack: whileOwned(() => onNav(-1)),
+      play: whileOwned(() => setPlaying(video, true)),
+      pause: whileOwned(() => setPlaying(video, false)),
+    };
 
     function setMediaHandler(action, handler) {
       try {
@@ -46,18 +68,27 @@
     // Set on every enter/switch: Instagram may register its own handlers.
     function bindMediaSession() {
       if (!mediaSession) return;
-      setMediaHandler('nexttrack', () => onNav(1));
-      setMediaHandler('previoustrack', () => onNav(-1));
-      setMediaHandler('play', () => video && setPlaying(video, true));
-      setMediaHandler('pause', () => video && setPlaying(video, false));
-      mediaSession.playbackState = 'playing'; // request() just started playback
+      for (const [action, handler] of Object.entries(MEDIA_HANDLERS)) setMediaHandler(action, handler);
+      syncPlaybackState();
     }
 
-    // Once PiP closes, hand media keys back to the page's default behaviour.
+    // Clears InstaPIP's handlers when its PiP ends. Instagram's own handlers,
+    // if it had any, are not restored: the API can't read them back.
     function unbindMediaSession() {
       if (!mediaSession) return;
-      for (const action of MEDIA_ACTIONS) setMediaHandler(action, null);
+      for (const action of Object.keys(MEDIA_HANDLERS)) setMediaHandler(action, null);
       mediaSession.playbackState = 'none';
+    }
+
+    // ---- Ownership --------------------------------------------------------
+
+    function release() {
+      if (!video && !listeners) return;
+      listeners?.abort();
+      listeners = null;
+      video = null;
+      unbindMediaSession();
+      onState(false);
     }
 
     function bindVideo(target) {
@@ -65,23 +96,23 @@
       listeners = new AbortController();
       const { signal } = listeners;
 
+      target.addEventListener('play', syncPlaybackState, { signal });
+
       // Keep-alive: Instagram may pause the reel while its tab is hidden.
       // Only resume when hidden, so pausing from the page itself still works.
       target.addEventListener('pause', () => {
+        syncPlaybackState();
         if (doc.hidden && !userPaused && doc.pictureInPictureElement === target) {
           target.play().catch(log);
         }
       }, { signal });
 
+      // Fires when PiP closes or another element takes it. Only a switch
+      // InstaPIP itself started keeps ownership.
       target.addEventListener('leavepictureinpicture', () => {
-        if (doc.pictureInPictureElement) return; // another video took over PiP
-        if (video === target) {
-          listeners.abort();
-          listeners = null;
-          video = null;
-        }
-        unbindMediaSession();
-        onState(false);
+        const now = doc.pictureInPictureElement;
+        if (now && now === pending) return;
+        release();
       }, { signal });
     }
 
@@ -97,8 +128,8 @@
         log('PiP request failed:', err?.name ?? err);
         return false;
       }
-      if (target.paused) target.play().catch(() => {});
       pending = target;
+      if (target.paused) target.play().catch(() => {});
       try {
         await req;
       } catch (err) {
@@ -106,6 +137,11 @@
         return false;
       } finally {
         if (pending === target) pending = null;
+      }
+      if (doc.pictureInPictureElement !== target) {
+        // Something else took PiP while this request was in flight.
+        if (video && doc.pictureInPictureElement !== video) release();
+        return false;
       }
       video = target;
       userPaused = false;
@@ -121,12 +157,24 @@
       return request(target);
     }
 
-    /** Moves an open PiP window to `target`; no user gesture needed. */
+    /**
+     * Moves an open PiP window to `target`; no user gesture needed.
+     * Requests run one at a time; a queued request is dropped when a newer
+     * target arrives (e.g. fast manual scrolling).
+     * @returns {Promise<boolean>} whether PiP ended up on `target`
+     */
     function switchTo(target) {
-      if (!target || !isActive() || target === video || target === pending) {
-        return Promise.resolve(false);
-      }
-      return request(target);
+      if (!target || !isActive()) return Promise.resolve(false);
+      if (target === video) return Promise.resolve(true);
+      latestSwitch = target;
+      const run = switchChain.then(() => {
+        if (latestSwitch !== target) return false;
+        if (target === video) return true;
+        if (!isActive()) return false;
+        return request(target);
+      });
+      switchChain = run.catch(() => false);
+      return run;
     }
 
     async function exit() {
@@ -149,7 +197,7 @@
 
     /** Play/pause the PiP reel, or the on-screen reel when PiP is closed. */
     function togglePlay() {
-      const target = video ?? findActiveVideo(doc, win.innerHeight);
+      const target = current() ?? findActiveVideo(doc, win.innerHeight);
       if (target) setPlaying(target, target.paused);
     }
 

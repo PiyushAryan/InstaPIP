@@ -28,6 +28,10 @@
   });
   NS.navigator = NS.createNavigator({ doc, controller: NS.controller });
 
+  // A fresh page has no InstaPIP PiP. Clears a stale owner record left by
+  // an earlier page in this tab (the service worker only clears a match).
+  send({ type: 'INSTAPIP_STATE', active: false });
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     try {
       switch (msg?.type) {
@@ -54,8 +58,10 @@
   });
 
   // Follow manual scrolling: when a different reel starts playing on screen
-  // while PiP is open, move PiP to it. Capture phase: 'play' doesn't bubble.
-  doc.addEventListener('play', (event) => {
+  // while PiP is open, move PiP to it. 'playing' (not 'play') fires once the
+  // video has data, so the PiP request won't hit readyState 0.
+  // Capture phase: media events don't bubble.
+  doc.addEventListener('playing', (event) => {
     try {
       const target = event.target;
       if (target?.tagName !== 'VIDEO') return;
